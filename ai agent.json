@@ -1,0 +1,254 @@
+﻿{
+  "name": "ai agent",
+  "type": "SHARED",
+  "summary": "",
+  "description": "",
+  "tags": [],
+  "blogUrl": "",
+  "metadata": {
+    "externalId": ""Bearer YOUR_OPENROUTER_API_KEY""
+  },
+  "author": "Varun Varu",
+  "categories": [],
+  "pieces": [
+    "@activepieces/piece-rss",
+    "@activepieces/piece-http",
+    "@activepieces/piece-gmail"
+  ],
+  "flows": [
+    {
+      "displayName": "ai agent",
+      "trigger": {
+        "name": "trigger",
+        "valid": true,
+        "displayName": "New Item In Feed",
+        "nextAction": {
+          "name": "step_1",
+          "skip": false,
+          "type": "PIECE",
+          "valid": true,
+          "settings": {
+            "input": {
+              "url": "https://openrouter.ai/api/v1/chat/completions\n",
+              "body": {
+                "data": {
+                  "model": "meta-llama/llama-3-8b-instruct",
+                  "messages": [
+                    {
+                      "role": "user",
+                      "content": "Summarize this AI news:\n\nTitle: {{trigger['title']}}{{trigger['description']}}{{trigger['link']}}\nLink: {{steps.rss.link}}\nDescription: {{steps.rss.description}}\n\nCreate:\n1. 30-second Instagram reel script\n2. LinkedIn post"
+                    }
+                  ]
+                }
+              },
+              "method": "POST",
+              "headers": {
+                "Content-Type": "application/json",
+               "Authorization": "Bearer YOUR_OPENROUTER_API_KEY"
+              },
+              "authType": "NONE",
+              "body_type": "json",
+              "use_proxy": false,
+              "authFields": {},
+              "failureMode": "continue_none",
+              "queryParams": {},
+              "proxy_settings": {},
+              "followRedirects": false,
+              "response_is_binary": false
+            },
+            "pieceName": "@activepieces/piece-http",
+            "actionName": "send_request",
+            "sampleData": {},
+            "pieceVersion": "0.11.7",
+            "propertySettings": {
+              "url": {
+                "type": "MANUAL"
+              },
+              "body": {
+                "type": "MANUAL",
+                "schema": {
+                  "data": {
+                    "type": "JSON",
+                    "required": true,
+                    "displayName": "JSON Body"
+                  }
+                }
+              },
+              "method": {
+                "type": "MANUAL"
+              },
+              "headers": {
+                "type": "MANUAL"
+              },
+              "timeout": {
+                "type": "MANUAL"
+              },
+              "authType": {
+                "type": "MANUAL"
+              },
+              "body_type": {
+                "type": "MANUAL"
+              },
+              "use_proxy": {
+                "type": "MANUAL"
+              },
+              "authFields": {
+                "type": "MANUAL",
+                "schema": {}
+              },
+              "failureMode": {
+                "type": "MANUAL"
+              },
+              "queryParams": {
+                "type": "MANUAL"
+              },
+              "proxy_settings": {
+                "type": "MANUAL",
+                "schema": {}
+              },
+              "followRedirects": {
+                "type": "MANUAL"
+              },
+              "response_is_binary": {
+                "type": "MANUAL"
+              }
+            },
+            "errorHandlingOptions": {
+              "retryOnFailure": {
+                "value": false
+              },
+              "continueOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "nextAction": {
+            "name": "step_2",
+            "skip": false,
+            "type": "CODE",
+            "valid": true,
+            "settings": {
+              "input": {
+                "httpResponse": "{{step_1['body']}}"
+              },
+              "sampleData": {},
+              "sourceCode": {
+                "code": "export const code = async (inputs) => {\n  try {\n    if (!inputs) throw new Error(\"No inputs provided\");\n\n    // Helper: parse JSON safely\n    const parseIfString = (data) => {\n      if (typeof data === \"string\") {\n        try {\n          return JSON.parse(data);\n        } catch {\n          return {};\n        }\n      }\n      return data || {};\n    };\n\n    const response = parseIfString(inputs.httpResponse);\n    const imageResponse = parseIfString(inputs.imageResponse);\n\n    // 🔹 Extract AI content (supports multiple formats)\n    const aiContent =\n      response?.choices?.[0]?.message?.content ||\n      response?.data?.choices?.[0]?.message?.content ||\n      response?.body?.choices?.[0]?.message?.content ||\n      \"No AI-generated content available today.\";\n\n    // 🔹 Extract image safely\n    const artifact =\n      imageResponse?.artifacts?.[0] ||\n      imageResponse?.body?.artifacts?.[0];\n\n    const imageUrl =\n      imageResponse?.data?.[0]?.url ||\n      imageResponse?.body?.data?.[0]?.url;\n\n    let imageHtml = \"\";\n\n    if (artifact?.base64) {\n      imageHtml = `<img src=\"data:image/png;base64,${artifact.base64}\" alt=\"AI News Image\" style=\"width:100%;max-width:512px;border-radius:10px;\" />`;\n    } else if (imageUrl) {\n      imageHtml = `<img src=\"${imageUrl}\" alt=\"AI News Image\" style=\"width:100%;max-width:512px;border-radius:10px;\" />`;\n    }\n\n    return {\n      AI_CONTENT: aiContent.trim(),\n      IMAGE_HTML: imageHtml\n    };\n\n  } catch (error) {\n    console.error(\"Processing Error:\", error);\n\n    return {\n      AI_CONTENT: \"Error: \" + error.message,\n      IMAGE_HTML: \"\"\n    };\n  }\n};",
+                "packageJson": "{}"
+              },
+              "errorHandlingOptions": {
+                "retryOnFailure": {
+                  "value": false
+                },
+                "continueOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "nextAction": {
+              "name": "step_5",
+              "skip": false,
+              "type": "PIECE",
+              "valid": true,
+              "settings": {
+                "input": {
+                  "cc": [],
+                  "bcc": [],
+                  "auth": "{{connections['']}}",
+                  "body": "Here is your AI-generated content based on today's AI news:\n{{step_2['AI_CONTENT']}}\n",
+                  "draft": false,
+                  "subject": "Daily AI News Content",
+                  "receiver": [
+                    "resortplan4u@gmail.com"
+                  ],
+                  "reply_to": [
+                    ""
+                  ],
+                  "body_type": "plain_text",
+                  "attachments": [],
+                  "sender_name": "Varun & Suresh"
+                },
+                "pieceName": "@activepieces/piece-gmail",
+                "actionName": "send_email",
+                "sampleData": {},
+                "pieceVersion": "0.11.4",
+                "propertySettings": {
+                  "cc": {
+                    "type": "MANUAL"
+                  },
+                  "bcc": {
+                    "type": "MANUAL"
+                  },
+                  "body": {
+                    "type": "MANUAL"
+                  },
+                  "from": {
+                    "type": "MANUAL"
+                  },
+                  "draft": {
+                    "type": "MANUAL"
+                  },
+                  "subject": {
+                    "type": "MANUAL"
+                  },
+                  "receiver": {
+                    "type": "MANUAL"
+                  },
+                  "reply_to": {
+                    "type": "MANUAL"
+                  },
+                  "body_type": {
+                    "type": "MANUAL"
+                  },
+                  "attachments": {
+                    "type": "MANUAL"
+                  },
+                  "in_reply_to": {
+                    "type": "MANUAL"
+                  },
+                  "sender_name": {
+                    "type": "MANUAL"
+                  }
+                },
+                "errorHandlingOptions": {
+                  "retryOnFailure": {
+                    "value": false
+                  },
+                  "continueOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "displayName": "Send Email",
+              "lastUpdatedDate": "2026-04-15T14:15:47.650Z"
+            },
+            "displayName": "Code",
+            "lastUpdatedDate": "2026-04-16T05:55:55.280Z"
+          },
+          "displayName": "Send HTTP request",
+          "lastUpdatedDate": "2026-04-15T13:57:35.609Z"
+        },
+        "lastUpdatedDate": "2026-04-15T13:57:35.609Z",
+        "type": "PIECE_TRIGGER",
+        "settings": {
+          "sampleData": {},
+          "propertySettings": {
+            "rss_feed_url": {
+              "type": "MANUAL"
+            }
+          },
+          "pieceName": "@activepieces/piece-rss",
+          "pieceVersion": "0.5.3",
+          "triggerName": "new-item",
+          "input": {
+            "rss_feed_url": "https://news.google.com/rss/search?q=artificial+intelligence&hl=en-US&gl=US&ceid=US:en"
+          }
+        }
+      },
+      "valid": true,
+      "schemaVersion": "20",
+      "notes": []
+    }
+  ],
+  "status": "PUBLISHED"
+}
